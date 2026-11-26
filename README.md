@@ -1,6 +1,10 @@
 # MYOB MCP Server
 
-[![CI](https://github.com/dwadlane/myob-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/dwadlane/myob-mcp/actions/workflows/ci.yml)
+Built by Gaps2Gains. We cut a moving company's inquiry reply time from 13.8 hours to 9 seconds. [Book a Free Discovery Call](https://gaps2gains.com/diagnosis)
+
+![MYOB MCP: Who owes us money? Claude finds $28,680 overdue across 4 invoices](docs/hero.svg)
+
+[![CI](https://github.com/dwadlane/myob-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/dwadlane/myob-mcp/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/github/license/dwadlane/myob-mcp)](LICENSE) [![Release](https://img.shields.io/github/v/release/dwadlane/myob-mcp)](https://github.com/dwadlane/myob-mcp/releases)
 
 Ask Claude who owes you money. "What's overdue?" "How much came in this month?" "What does Keilor Builders owe us?"
 
