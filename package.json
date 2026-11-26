@@ -1,0 +1,45 @@
+{
+  "name": "myob-mcp",
+  "version": "0.1.0",
+  "description": "MCP server that lets Claude read MYOB AccountRight invoices, payments and customer balances.",
+  "main": "dist/index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "start": "node dist/index.js",
+    "demo": "MYOB_DEMO=1 node dist/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "myob",
+    "accountright",
+    "claude",
+    "model-context-protocol",
+    "accounting",
+    "accounts-receivable"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "bin": {
+    "myob-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  }
+}
