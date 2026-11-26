@@ -12,8 +12,8 @@ const safe = <A,>(fn: (a: A) => Promise<unknown>) => async (a: A) => {
   }
 };
 
-export function buildServer(client: MyobClient) {
-  const server = new McpServer({ name: "myob-mcp", version: "0.1.0" });
+export function buildServer(client: MyobClient, opts: { allowWrites?: boolean; skip?: string[] } = {}) {
+  const server = new McpServer({ name: "myob-mcp", version: "0.2.0" });
   const read = { readOnlyHint: true, openWorldHint: true };
 
   server.registerTool("overdue_invoices", {
@@ -54,6 +54,22 @@ export function buildServer(client: MyobClient) {
     inputSchema: { days: z.number().int().min(1).max(365).default(30) },
     annotations: read,
   }, safe(({ days }) => t.recentPayments(client, days)));
+
+  server.registerTool("chase_plan", {
+    title: "Chase plan",
+    description: "For every open invoice, decide Chase 1 (friendly, 7 to 20 days overdue), Chase 2 (firmer, 21 to 40), Call the customer (over 40, the Owner phones), or Skip (not due, paid recently, or on the skip list). Use for 'who should we chase today?'",
+    inputSchema: { skip: z.array(z.string()).optional().describe("Invoice UIDs or numbers to leave alone, such as disputed ones") },
+    annotations: read,
+  }, safe(({ skip }) => t.chasePlan(client, { skip: [...(opts.skip ?? []), ...(skip ?? [])] })));
+
+  if (opts.allowWrites) {
+    server.registerTool("draft_reminder", {
+      title: "Draft reminder",
+      description: "Write the reminder email for one invoice at its chase stage, using only amounts and dates from the books. It NEVER sends email: MYOB has no send endpoint, so you copy the text yourself. With confirm=false (default) it returns a dry-run preview. With confirm=true it returns 'Ready to send' plus the email.",
+      inputSchema: { uid: z.string().min(1), confirm: z.boolean().default(false), skip: z.array(z.string()).optional() },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    }, safe(({ uid, confirm, skip }) => t.draftReminder(client, uid, confirm, { skip: [...(opts.skip ?? []), ...(skip ?? [])] })));
+  }
 
   return server;
 }

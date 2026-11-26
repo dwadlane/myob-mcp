@@ -19,4 +19,6 @@ const client = demo
     });
 
 if (demo) console.error("myob-mcp: no MYOB_API_KEY, running on demo data (Bright Spark Electrical).");
-await buildServer(client).connect(new StdioServerTransport());
+const allowWrites = demo || e.MYOB_ALLOW_WRITES === "1";
+const skip = (e.MYOB_SKIP_INVOICES ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+await buildServer(client, { allowWrites, skip }).connect(new StdioServerTransport());

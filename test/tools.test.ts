@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { HttpClient } from "../src/client.js";
 import { DemoClient } from "../src/demo.js";
+import type { MyobClient, Row } from "../src/client.js";
+import { buildServer } from "../src/server.js";
 import * as t from "../src/tools.js";
 
 describe("tools on demo books", () => {
@@ -38,6 +40,95 @@ describe("tools on demo books", () => {
   it("lists recent payments", async () => {
     expect(await t.recentPayments(c, 60)).toHaveLength(2);
     expect(await t.recentPayments(c, 10)).toHaveLength(1);
+  });
+});
+
+describe("chase_plan and draft_reminder on demo books", () => {
+  const c = new DemoClient();
+
+  it("produces all four outcomes and the headline", async () => {
+    const r = await t.chasePlan(c);
+    const by = (o: string) => r.rows.filter((x) => x.outcome === o).map((x) => x.number);
+    expect(by("Chase 1")).toEqual(["INV00001"]);
+    expect(by("Chase 2")).toEqual(["INV00002"]);
+    expect(by("Call the customer")).toEqual(["INV00004", "INV00005"]);
+    expect(by("Skip").sort()).toEqual(["INV00003", "INV00007"]);
+    expect(r.headline).toBe("4 invoices to chase: 1 friendly reminder, 1 firm reminder, 2 calls for you. 2 skipped.");
+    expect(r.rows.every((x) => x.reason.length > 0)).toBe(true);
+  });
+
+  it("skips not-yet-due, listed (disputed) and recently paid customers", async () => {
+    const r = await t.chasePlan(c, { skip: ["INV00005", "i-2"] });
+    expect(r.rows.find((x) => x.number === "INV00003")!.reason).toMatch(/Not due yet/);
+    expect(r.rows.find((x) => x.number === "INV00005")!.reason).toMatch(/skip list/);
+    expect(r.rows.find((x) => x.number === "INV00002")!.outcome).toBe("Skip");
+
+    // Harper Family pays 2 days ago: their 14 day overdue invoice is paused.
+    const paid: MyobClient = {
+      async list(endpoint, opts) {
+        const rows: Row[] = await c.list(endpoint, opts);
+        if (endpoint !== "Sale/CustomerPayment") return rows;
+        const d = new Date(); d.setDate(d.getDate() - 2);
+        return [...rows, { UID: "p-x", Date: `${d.toISOString().slice(0, 10)}T00:00:00`, Customer: { UID: "c-1", Name: "Harper Family" }, AmountReceived: 100 }];
+      },
+    };
+    const p = await t.chasePlan(paid);
+    const row = p.rows.find((x) => x.number === "INV00001")!;
+    expect(row.outcome).toBe("Skip");
+    expect(row.reason).toMatch(/logged a payment/);
+  });
+
+  it("does not chase invoices only a few days late", async () => {
+    const early: MyobClient = {
+      async list(endpoint, opts) {
+        const rows: Row[] = await c.list(endpoint, opts);
+        if (endpoint !== "Sale/Invoice") return rows;
+        const d = new Date(); d.setDate(d.getDate() - 3);
+        return [...rows, { UID: "i-e", Number: "INV00099", Date: d.toISOString(), Customer: { UID: "c-9", Name: "Early Co" }, TotalAmount: 100, BalanceDueAmount: 100, Status: "Open", Terms: { DueDate: d.toISOString() } }];
+      },
+    };
+    const row = (await t.chasePlan(early)).rows.find((x) => x.number === "INV00099")!;
+    expect(row.outcome).toBe("Skip");
+    expect(row.reason).toMatch(/Only 3 days late/);
+  });
+
+  it("dry-run previews the email and sends nothing", async () => {
+    const r = await t.draftReminder(c, "i-1");
+    expect(r.status).toBe("Dry run. Nothing sent.");
+    expect(r.sent).toBe(false);
+    expect((r as any).body).toContain("$480");
+    expect((r as any).body).toContain("INV00001");
+    expect((r as any).word_count).toBeLessThan(120);
+  });
+
+  it("confirm=true says Ready to send, still sends nothing, and the firm stage is firmer", async () => {
+    const r: any = await t.draftReminder(c, "i-2", true);
+    expect(r.status).toBe("Ready to send");
+    expect(r.sent).toBe(false);
+    expect(r.note).toMatch(/cannot send email/);
+    expect(r.body).toContain("$5,800");
+    expect(r.body).toContain("within 7 days");
+    expect(r.word_count).toBeLessThan(120);
+  });
+
+  it("writes no email for calls or skipped invoices", async () => {
+    const call: any = await t.draftReminder(c, "i-4", true);
+    expect(call.status).toMatch(/No email/);
+    expect(call.body).toBeUndefined();
+    const skip: any = await t.draftReminder(c, "i-3", true);
+    expect(skip.status).toMatch(/No reminder/);
+    expect(skip.body).toBeUndefined();
+    expect((await t.draftReminder(c, "nope")).status).toMatch(/No open invoice/);
+  });
+});
+
+describe("tool registration gate", () => {
+  const names = (s: ReturnType<typeof buildServer>) => Object.keys((s as any)._registeredTools);
+  it("only registers draft_reminder when writes are allowed", () => {
+    const c = new DemoClient();
+    expect(names(buildServer(c))).toContain("chase_plan");
+    expect(names(buildServer(c))).not.toContain("draft_reminder");
+    expect(names(buildServer(c, { allowWrites: true }))).toContain("draft_reminder");
   });
 });
 

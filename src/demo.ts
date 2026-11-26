@@ -20,7 +20,7 @@ export function demoData(): Record<string, Row[]> {
     Status: balance > 0 ? "Open" : "Closed", Terms: { DueDate: iso(issuedDays + 14) },
   });
   const invoices = [
-    inv(1, "c-1", -20, 480, 480),          // 6 days overdue
+    inv(1, "c-1", -28, 480, 480),          // 14 days overdue
     inv(2, "c-2", -50, 5800, 5800),        // 36 days overdue
     inv(3, "c-2", -10, 1720, 1720),        // not due yet
     inv(4, "c-3", -110, 14000, 14000),     // 96 days overdue

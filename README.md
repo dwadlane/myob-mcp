@@ -29,8 +29,22 @@ An [MCP](https://modelcontextprotocol.io) server by [Gaps2Gains](https://gaps2ga
 | `customer_balance` | One customer's balance and open invoices |
 | `list_invoices` | Invoices newest first, Open or Closed, searchable by number or customer |
 | `recent_payments` | Customer payments received over recent days |
+| `chase_plan` | For every open invoice: Chase 1 (friendly, 7 to 20 days late), Chase 2 (firmer, 21 to 40), Call the customer (over 40, the Owner phones), or Skip. Each row has the reason in one line |
+| `draft_reminder` | Writes the reminder email for one invoice, using only amounts and dates from the books. Dry run unless `confirm=true`. It never sends email: MYOB has no send endpoint. Only registered when `MYOB_ALLOW_WRITES=1` (always on in demo) |
 
 Pair it with Claude's writing and you get the full collections loop: find what's overdue, draft the right reminder for how late it is, and keep the Owner out of the spreadsheet.
+
+### Chasing Overdue Invoices
+
+> **You:** Who should we chase today?
+>
+> **Claude:** 4 invoices to chase: 1 friendly reminder, 1 firm reminder, 2 calls for you. 2 skipped. The two calls are Keilor Builders, INV00004 (96 days) and INV00005 (64 days). I've left the two invoices that aren't due yet alone.
+
+> **You:** Draft the reminder for Northside Cafe.
+>
+> **Claude:** Here's a dry run for INV00002, $5,800, 36 days overdue. Nothing has been sent. Say the word and I'll give you the final email to copy.
+
+Skip a disputed invoice by setting `MYOB_SKIP_INVOICES` to a comma separated list of invoice numbers or UIDs, or by passing `skip` to `chase_plan`. A customer who logged a payment in the last 7 days is paused automatically.
 
 ## Try It in 2 Minutes, No Account Needed
 
@@ -69,13 +83,23 @@ For a desktop file on the same machine, set `MYOB_COMPANY_FILE_URI` to `http://l
 
 Credentials stay on your machine and go only to MYOB.
 
+## When It Stops
+
+We built the chaser to hand off, not to push on.
+
+- **Over 40 days goes to the Owner as a call.** At that point an email is the wrong tool, so `chase_plan` flags the invoice for a phone call and `draft_reminder` writes no email.
+- **Disputed invoices are skipped.** Put them on the skip list and they are left for the Owner.
+- **Recent payments pause the chase.** If the customer logged a payment in the last 7 days, we wait. Invoices not yet due, or only a few days late, are also left alone.
+- **Nothing is ever sent without confirm.** `draft_reminder` defaults to a dry run, and even with `confirm=true` it only returns the text. This server cannot send email, so a person always presses send.
+- **Writes are off by default.** `draft_reminder` is only registered when `MYOB_ALLOW_WRITES=1`. It never changes your books.
+
 ## How It's Built
 
 - TypeScript on the official [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 - MYOB API v2 with OData filters, and paging that follows `NextPageLink`.
 - Refreshes an expired OAuth token once and retries, so long sessions don't break.
 - Plain-English errors for bad credentials (401) and missing permissions (403).
-- 9 tests on every tool and the HTTP layer: `npm test`.
+- 16 tests on every tool and the HTTP layer: `npm test`.
 
 ## Also From Us
 
